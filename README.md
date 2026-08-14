@@ -1,4 +1,4 @@
-# AI Generation
+# ComfyUI Pony Workflows
 
 用 ComfyUI 和 Pony 模型生成动漫图片的一套完整工作流。你可以直接说中文描述想要的画面，也可以像传统 WebUI 一样自己写提示词，还能在 SillyTavern（酒馆）里选择 LoRA 后直接出图。
 
