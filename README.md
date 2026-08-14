@@ -75,6 +75,8 @@ flowchart LR
 
 先安装 [ComfyUI](https://github.com/comfyanonymous/ComfyUI)，再按 [模型与许可证](docs/models-and-licenses.md) 下载 Pony V6 XL 或 Pony V7。
 
+模型文件获取：[迅雷云盘](https://pan.xunlei.com/s/VP--1bhNcvqiuxoUIlQWWD5EA1?pwd=rruf)（提取码：`rruf`）。下载后请按 [模型与许可证](docs/models-and-licenses.md) 中的目录说明放置文件，并自行核对各模型与 LoRA 的许可证和使用条件。
+
 模型权重不在本仓库中。这样既避免几十 GB 的无效下载，也避免未经授权重新分发模型和 LoRA。
 
 ### 2. 安装工作流
