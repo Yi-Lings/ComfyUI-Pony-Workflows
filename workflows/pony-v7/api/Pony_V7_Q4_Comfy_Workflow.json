@@ -1,0 +1,27 @@
+{
+    "3": {
+        "class_type": "KSampler",
+        "inputs": {
+            "cfg": "%scale%",
+            "denoise": 1,
+            "latent_image": ["5", 0],
+            "model": ["37", 0],
+            "negative": ["7", 0],
+            "positive": ["6", 0],
+            "sampler_name": "%sampler%",
+            "scheduler": "%scheduler%",
+            "seed": "%seed%",
+            "steps": "%steps%"
+        }
+    },
+    "5": {"class_type": "EmptyLatentImage", "inputs": {"batch_size": 1, "height": "%height%", "width": "%width%"}},
+    "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["33", 0], "text": "%prompt%"}},
+    "7": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["34", 0], "text": "%negative_prompt%"}},
+    "8": {"class_type": "VAEDecode", "inputs": {"samples": ["3", 0], "vae": ["25", 0]}},
+    "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "SillyTavern_PonyV7", "images": ["8", 0]}},
+    "25": {"class_type": "VAELoader", "inputs": {"vae_name": "diffusion_pytorch_model.fp16.safetensors"}},
+    "30": {"class_type": "CLIPLoader", "inputs": {"clip_name": "model.fp16.safetensors", "device": "default", "type": "qwen_image"}},
+    "33": {"class_type": "T5TokenizerOptions", "inputs": {"clip": ["30", 0], "min_length": 768, "min_padding": 768}},
+    "34": {"class_type": "T5TokenizerOptions", "inputs": {"clip": ["30", 0], "min_length": 768, "min_padding": 768}},
+    "37": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "base-v7-Q4_0.gguf"}}
+}

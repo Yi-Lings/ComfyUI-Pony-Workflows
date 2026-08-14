@@ -1,0 +1,4 @@
+api_key.txt
+config.json
+__pycache__/
+*.py[cod]

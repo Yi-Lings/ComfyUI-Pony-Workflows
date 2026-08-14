@@ -1,0 +1,521 @@
+diff --git a/public/scripts/extensions/stable-diffusion/index.js b/public/scripts/extensions/stable-diffusion/index.js
+index c9e947d..426c104 100644
+--- a/public/scripts/extensions/stable-diffusion/index.js
++++ b/public/scripts/extensions/stable-diffusion/index.js
+@@ -95,6 +95,7 @@ const sources = {
+     zai: 'zai',
+     openrouter: 'openrouter',
+     workersai: 'workersai',
++    custom: 'custom',
+ };
+ const comfyTypes = {
+     standard: 'standard',
+@@ -356,6 +357,14 @@ const defaultSettings = {
+     // BFL API settings
+     bfl_upsampling: false,
+ 
++    // xAI settings
++    xai_url: '',
++    xai_model: '',
++
++    // Custom OpenAI-compatible image API settings
++    custom_url: '',
++    custom_model: '',
++
+     // Google settings
+     google_api: 'makersuite',
+     google_enhance: true,
+@@ -534,6 +543,10 @@ async function loadSettings() {
+     $('#sd_vlad_auth').val(extension_settings.sd.vlad_auth);
+     $('#sd_drawthings_url').val(extension_settings.sd.drawthings_url);
+     $('#sd_drawthings_auth').val(extension_settings.sd.drawthings_auth);
++    $('#sd_xai_url').val(extension_settings.sd.xai_url);
++    $('#sd_xai_model').val(extension_settings.sd.xai_model);
++    $('#sd_custom_url').val(extension_settings.sd.custom_url);
++    $('#sd_custom_model').val(extension_settings.sd.custom_model);
+     $('#sd_interactive_mode').prop('checked', extension_settings.sd.interactive_mode);
+     $('#sd_openai_style').val(extension_settings.sd.openai_style);
+     $('#sd_openai_quality').val(extension_settings.sd.openai_quality);
+@@ -1279,6 +1292,26 @@ function onDrawthingsAuthInput() {
+     saveSettingsDebounced();
+ }
+ 
++function onXaiUrlInput() {
++    extension_settings.sd.xai_url = $('#sd_xai_url').val();
++    saveSettingsDebounced();
++}
++
++function onXaiModelInput() {
++    extension_settings.sd.xai_model = $('#sd_xai_model').val();
++    saveSettingsDebounced();
++}
++
++function onCustomUrlInput() {
++    extension_settings.sd.custom_url = $('#sd_custom_url').val();
++    saveSettingsDebounced();
++}
++
++function onCustomModelInput() {
++    extension_settings.sd.custom_model = $('#sd_custom_model').val();
++    saveSettingsDebounced();
++}
++
+ function onHrUpscalerChange() {
+     extension_settings.sd.hr_upscaler = $('#sd_hr_upscaler').find(':selected').val();
+     saveSettingsDebounced();
+@@ -1734,6 +1767,9 @@ async function loadSamplers() {
+         case sources.xai:
+             samplers = ['N/A'];
+             break;
++        case sources.custom:
++            samplers = ['N/A'];
++            break;
+         case sources.google:
+             samplers = ['N/A'];
+             break;
+@@ -1987,6 +2023,9 @@ async function loadModels() {
+         case sources.xai:
+             models = await loadXAIModels();
+             break;
++        case sources.custom:
++            models = await loadCustomModels();
++            break;
+         case sources.google:
+             models = await loadGoogleModels();
+             break;
+@@ -2120,12 +2159,57 @@ async function loadFalaiModels() {
+ }
+ 
+ async function loadXAIModels() {
++    $('#sd_xai_key').toggleClass('success', !!secret_state[SECRET_KEYS.XAI]);
++
+     return [
+         { value: 'grok-imagine-image', text: 'grok-imagine-image' },
+         { value: 'grok-imagine-image-pro', text: 'grok-imagine-image-pro' },
+     ];
+ }
+ 
++async function loadCustomModels() {
++    $('#sd_custom_image_key').toggleClass('success', !!secret_state[SECRET_KEYS.CUSTOM_IMAGE]);
++
++    if (!secret_state[SECRET_KEYS.CUSTOM_IMAGE]) {
++        toastr.warning('Custom Image API key is required.', 'Image Generation');
++        return [];
++    }
++
++    if (!extension_settings.sd.custom_url) {
++        toastr.warning('Custom Image Base URL is required.', 'Image Generation');
++        return [];
++    }
++
++    try {
++        const result = await fetch('/api/sd/custom/models', {
++            method: 'POST',
++            headers: getRequestHeaders(),
++            body: JSON.stringify({
++                base_url: extension_settings.sd.custom_url,
++            }),
++        });
++
++        if (result.ok) {
++            const data = await result.json();
++            // OpenAI-compatible /v1/models endpoint returns: { data: [{id: "model-name", ...}] }
++            if (data.data && Array.isArray(data.data)) {
++                return data.data.map(model => ({
++                    value: model.id,
++                    text: model.id,
++                }));
++            }
++            return [];
++        }
++
++        toastr.error('Failed to load models from custom API', 'Image Generation');
++        return [];
++    } catch (error) {
++        console.error('Error loading custom models:', error);
++        toastr.error('Error loading models: ' + error.message, 'Image Generation');
++        return [];
++    }
++}
++
+ async function loadWorkersAIImageModels() {
+     $('#sd_cf_workers_key').toggleClass('success', !!secret_state[SECRET_KEYS.WORKERS_AI]);
+ 
+@@ -2631,6 +2715,9 @@ async function loadSchedulers() {
+         case sources.xai:
+             schedulers = ['N/A'];
+             break;
++        case sources.custom:
++            schedulers = ['N/A'];
++            break;
+         case sources.google:
+             schedulers = ['N/A'];
+             break;
+@@ -2754,6 +2841,9 @@ async function loadVaes() {
+         case sources.xai:
+             vaes = ['N/A'];
+             break;
++        case sources.custom:
++            vaes = ['N/A'];
++            break;
+         case sources.google:
+             vaes = ['N/A'];
+             break;
+@@ -3406,6 +3496,9 @@ async function sendGenerationRequest(generationType, prompt, additionalNegativeP
+             case sources.xai:
+                 result = await generateXAIImage(prefixedPrompt, negativePrompt, signal);
+                 break;
++            case sources.custom:
++                result = await generateCustomImage(prefixedPrompt, negativePrompt, signal);
++                break;
+             case sources.google:
+                 result = await generateGoogleImage(prefixedPrompt, negativePrompt, signal);
+                 break;
+@@ -4499,7 +4592,10 @@ async function generateXAIImage(prompt, _negativePrompt, signal) {
+     let aspectRatio;
+     let resolution;
+ 
+-    if (/grok-imagine/.test(extension_settings.sd.model)) {
++    // Use custom model if specified, otherwise use the selected model
++    const modelToUse = extension_settings.sd.xai_model || extension_settings.sd.model;
++
++    if (/grok-imagine/.test(modelToUse)) {
+         const resolutionThreshold = 1296 * 864;
+         const use2kResolution = (extension_settings.sd.width * extension_settings.sd.height) > resolutionThreshold;
+         aspectRatio = getClosestAspectRatio(extension_settings.sd.width, extension_settings.sd.height, 'xai');
+@@ -4512,9 +4608,51 @@ async function generateXAIImage(prompt, _negativePrompt, signal) {
+         signal: signal,
+         body: JSON.stringify({
+             prompt: prompt,
+-            model: extension_settings.sd.model,
++            model: modelToUse,
+             aspect_ratio: aspectRatio,
+             resolution: resolution,
++            base_url: extension_settings.sd.xai_url || undefined,
++        }),
++    });
++
++    if (result.ok) {
++        const data = await result.json();
++        return { format: data.format, data: data.image };
++    } else {
++        const text = await result.text();
++        throw new Error(text);
++    }
++}
++
++/**
++ * Generates an image using a custom OpenAI-compatible image API.
++ * @param {string} prompt The main instruction used to guide the image generation.
++ * @param {string} _negativePrompt Negative prompt is not used in this API
++ * @param {AbortSignal} signal An AbortSignal object that can be used to cancel the request.
++ * @returns {Promise<{format: string, data: string}>} A promise that resolves when the image generation and processing are complete.
++ */
++async function generateCustomImage(prompt, _negativePrompt, signal) {
++    const modelToUse = extension_settings.sd.custom_model || 'grok-imagine-image';
++    const baseUrl = extension_settings.sd.custom_url;
++
++    if (!baseUrl) {
++        throw new Error('Custom API base URL is not configured');
++    }
++
++    // Calculate size parameter in WIDTHxHEIGHT format
++    const size = `${extension_settings.sd.width}x${extension_settings.sd.height}`;
++
++    const result = await fetch('/api/sd/custom/generate', {
++        method: 'POST',
++        headers: getRequestHeaders(),
++        signal: signal,
++        body: JSON.stringify({
++            prompt: prompt,
++            model: modelToUse,
++            base_url: baseUrl,
++            size: size,
++            n: 1,
++            response_format: 'b64_json',
+         }),
+     });
+ 
+@@ -5123,6 +5261,8 @@ function isValidState() {
+             return secret_state[SECRET_KEYS.FALAI];
+         case sources.xai:
+             return secret_state[SECRET_KEYS.XAI];
++        case sources.custom:
++            return secret_state[SECRET_KEYS.CUSTOM_IMAGE];
+         case sources.google:
+             return secret_state[SECRET_KEYS.MAKERSUITE] || secret_state[SECRET_KEYS.VERTEXAI] || secret_state[SECRET_KEYS.VERTEXAI_SERVICE_ACCOUNT];
+         case sources.zai:
+@@ -5831,6 +5971,10 @@ export async function init() {
+     $('#sd_drawthings_validate').on('click', validateDrawthingsUrl);
+     $('#sd_drawthings_url').on('input', onDrawthingsUrlInput);
+     $('#sd_drawthings_auth').on('input', onDrawthingsAuthInput);
++    $('#sd_xai_url').on('input', onXaiUrlInput);
++    $('#sd_xai_model').on('input', onXaiModelInput);
++    $('#sd_custom_url').on('input', onCustomUrlInput);
++    $('#sd_custom_model').on('input', onCustomModelInput);
+     $('#sd_vlad_validate').on('click', validateVladUrl);
+     $('#sd_vlad_url').on('input', onVladUrlInput);
+     $('#sd_vlad_auth').on('input', onVladAuthInput);
+diff --git a/public/scripts/extensions/stable-diffusion/settings.html b/public/scripts/extensions/stable-diffusion/settings.html
+index a71c408..b72eaef 100644
+--- a/public/scripts/extensions/stable-diffusion/settings.html
++++ b/public/scripts/extensions/stable-diffusion/settings.html
+@@ -46,6 +46,7 @@
+                 <option value="chutes">Chutes</option>
+                 <option value="workersai">Cloudflare Workers AI</option>
+                 <option value="comfy">ComfyUI</option>
++                <option value="custom">Custom OpenAI-Compatible Image API</option>
+                 <option value="drawthings">DrawThings HTTP API</option>
+                 <option value="electronhub">Electron Hub</option>
+                 <option value="extras">Extras API (deprecated)</option>
+@@ -376,6 +377,44 @@
+                 </div>
+             </div>
+ 
++            <div data-sd-source="xai">
++                <div class="flex-container flexnowrap alignItemsBaseline marginBot5">
++                    <a href="https://console.x.ai/" target="_blank" rel="noopener noreferrer">
++                        <strong data-i18n="API Key">API Key</strong>
++                        <i class="fa-solid fa-share-from-square"></i>
++                    </a>
++                    <span class="expander"></span>
++                    <div id="sd_xai_key" class="menu_button menu_button_icon manage-api-keys" data-key="api_key_xai">
++                        <i class="fa-fw fa-solid fa-key"></i>
++                        <span data-i18n="Click to set">Click to set</span>
++                    </div>
++                </div>
++                <label for="sd_xai_url" data-i18n="Base URL">Base URL</label>
++                <input id="sd_xai_url" class="text_pole" type="text" placeholder="https://api.x.ai/v1" />
++                <small class="flex1" data-i18n="Leave empty to use default xAI endpoint">Leave empty to use default xAI endpoint (https://api.x.ai/v1)</small>
++                <label for="sd_xai_model" class="marginTop10" data-i18n="Custom Model">Custom Model</label>
++                <input id="sd_xai_model" class="text_pole" type="text" placeholder="grok-imagine-image" />
++                <small class="flex1" data-i18n="Optional: Override model dropdown selection">Optional: Override model dropdown selection</small>
++            </div>
++
++            <div data-sd-source="custom">
++                <strong data-i18n="Custom OpenAI-Compatible Image API">Custom OpenAI-Compatible Image API</strong>
++                <div class="flex-container flexnowrap alignItemsBaseline marginBot5 marginTop10">
++                    <strong class="flex1" data-i18n="API Key">API Key</strong>
++                    <span class="expander"></span>
++                    <div id="sd_custom_image_key" class="menu_button menu_button_icon manage-api-keys" data-key="api_key_custom_image">
++                        <i class="fa-fw fa-solid fa-key"></i>
++                        <span data-i18n="Click to set">Click to set</span>
++                    </div>
++                </div>
++                <label for="sd_custom_url" data-i18n="Base URL">Base URL</label>
++                <input id="sd_custom_url" class="text_pole" type="text" placeholder="https://api.example.com/v1" />
++                <small class="flex1" data-i18n="Enter the base URL of your OpenAI-compatible image API (e.g., https://api.example.com/v1)">Enter the base URL of your OpenAI-compatible image API (e.g., https://api.example.com/v1)</small>
++                <label for="sd_custom_model" class="marginTop10" data-i18n="Model Name">Model Name</label>
++                <input id="sd_custom_model" class="text_pole" type="text" placeholder="grok-imagine-image" />
++                <small class="flex1" data-i18n="Enter the model name to use (e.g., grok-imagine-image, dall-e-3, flux-pro)">Enter the model name to use (e.g., grok-imagine-image, dall-e-3, flux-pro)</small>
++            </div>
++
+             <div data-sd-source="workersai">
+                 <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer">Cloudflare Workers AI</a>
+                 <div class="flex-container flexnowrap alignItemsBaseline marginBot5">
+diff --git a/public/scripts/secrets.js b/public/scripts/secrets.js
+index e7cf37f..1a5404d 100644
+--- a/public/scripts/secrets.js
++++ b/public/scripts/secrets.js
+@@ -79,6 +79,7 @@ export const SECRET_KEYS = {
+     VOLCENGINE_APP_ID: 'volcengine_app_id',
+     VOLCENGINE_ACCESS_KEY: 'volcengine_access_key',
+     WORKERS_AI: 'api_key_workers_ai',
++    CUSTOM_IMAGE: 'api_key_custom_image',
+ };
+ 
+ const FRIENDLY_NAMES = {
+@@ -144,6 +145,7 @@ const FRIENDLY_NAMES = {
+     [SECRET_KEYS.VOLCENGINE_APP_ID]: 'Volcengine App ID',
+     [SECRET_KEYS.VOLCENGINE_ACCESS_KEY]: 'Volcengine Access Key',
+     [SECRET_KEYS.WORKERS_AI]: 'Cloudflare Workers AI',
++    [SECRET_KEYS.CUSTOM_IMAGE]: 'Custom Image API',
+ };
+ 
+ const INPUT_MAP = {
+diff --git a/src/endpoints/secrets.js b/src/endpoints/secrets.js
+index c3d3580..7e6cba6 100644
+--- a/src/endpoints/secrets.js
++++ b/src/endpoints/secrets.js
+@@ -70,6 +70,7 @@ export const SECRET_KEYS = {
+     VOLCENGINE_APP_ID: 'volcengine_app_id',
+     VOLCENGINE_ACCESS_KEY: 'volcengine_access_key',
+     WORKERS_AI: 'api_key_workers_ai',
++    CUSTOM_IMAGE: 'api_key_custom_image',
+ };
+ 
+ /**
+diff --git a/src/endpoints/stable-diffusion.js b/src/endpoints/stable-diffusion.js
+index 4a9cae1..410d33b 100644
+--- a/src/endpoints/stable-diffusion.js
++++ b/src/endpoints/stable-diffusion.js
+@@ -506,6 +506,24 @@ comfy.post('/workflow', async (request, response) => {
+     }
+ });
+ 
++comfy.post('/free', async (request, response) => {
++    try {
++        const url = new URL(urlJoin(request.body.url, '/free'));
++        const result = await fetch(url, {
++            method: 'POST',
++            headers: { 'Content-Type': 'application/json' },
++            body: JSON.stringify({ unload_models: true, free_memory: true }),
++        });
++        if (!result.ok) {
++            throw new Error('ComfyUI returned an error.');
++        }
++        return response.sendStatus(200);
++    } catch (error) {
++        console.error(error);
++        return response.sendStatus(500);
++    }
++});
++
+ comfy.post('/save-workflow', async (request, response) => {
+     try {
+         const filePath = path.join(request.user.directories.comfyWorkflows, sanitize(String(request.body.file_name)));
+@@ -1737,6 +1755,10 @@ xai.post('/generate', async (request, response) => {
+             return response.sendStatus(400);
+         }
+ 
++        // Support custom base URL, default to official xAI endpoint
++        const baseUrl = String(request.body.base_url || '').trim() || 'https://api.x.ai/v1';
++        const apiUrl = new URL(urlJoin(baseUrl, '/images/generations'));
++
+         const requestBody = {
+             prompt: request.body.prompt,
+             model: request.body.model,
+@@ -1745,9 +1767,9 @@ xai.post('/generate', async (request, response) => {
+             response_format: 'b64_json',
+         };
+ 
+-        console.debug('xAI request:', requestBody);
++        console.debug('xAI request:', { url: apiUrl, body: requestBody });
+ 
+-        const result = await fetch('https://api.x.ai/v1/images/generations', {
++        const result = await fetch(apiUrl, {
+             method: 'POST',
+             body: JSON.stringify(requestBody),
+             headers: {
+@@ -1784,6 +1806,113 @@ xai.post('/generate', async (request, response) => {
+     }
+ });
+ 
++const customImage = express.Router();
++
++customImage.post('/generate', async (request, response) => {
++    try {
++        const key = readSecret(request.user.directories, SECRET_KEYS.CUSTOM_IMAGE);
++
++        if (!key) {
++            console.warn('Custom Image API key not found.');
++            return response.sendStatus(400);
++        }
++
++        const { prompt, model, base_url, size, n = 1, response_format = 'b64_json' } = request.body;
++
++        if (!base_url) {
++            console.warn('Custom Image base URL not provided.');
++            return response.sendStatus(400);
++        }
++
++        const apiUrl = new URL(`${base_url.replace(/\/$/, '')}/images/generations`);
++
++        console.debug('Custom Image API request:', {
++            url: apiUrl,
++            model,
++            has_prompt: Boolean(prompt),
++            size,
++            n,
++            response_format,
++        });
++
++        const apiResponse = await fetch(apiUrl, {
++            method: 'POST',
++            headers: {
++                'Content-Type': 'application/json',
++                'Authorization': `Bearer ${key}`,
++            },
++            body: JSON.stringify({
++                model,
++                prompt,
++                size,
++                n,
++                response_format,
++            }),
++        });
++
++        if (!apiResponse.ok) {
++            const errorText = await apiResponse.text();
++            console.error('Custom Image API error:', apiResponse.status, errorText);
++            return response.status(apiResponse.status).send(errorText);
++        }
++
++        const data = await apiResponse.json();
++
++        if (response_format === 'b64_json' && data.data?.[0]?.b64_json) {
++            return response.send({ format: 'png', image: data.data[0].b64_json });
++        } else if (data.data?.[0]?.url) {
++            return response.send({ format: 'url', image: data.data[0].url });
++        } else {
++            console.error('Unexpected response format from Custom Image API');
++            return response.sendStatus(500);
++        }
++    } catch (error) {
++        console.error('Error communicating with Custom Image API', error);
++        return response.sendStatus(500);
++    }
++});
++
++customImage.post('/models', async (request, response) => {
++    try {
++        const key = readSecret(request.user.directories, SECRET_KEYS.CUSTOM_IMAGE);
++
++        if (!key) {
++            console.warn('Custom Image API key not found.');
++            return response.sendStatus(400);
++        }
++
++        const { base_url } = request.body;
++
++        if (!base_url) {
++            console.warn('Custom Image base URL not provided.');
++            return response.sendStatus(400);
++        }
++
++        const apiUrl = new URL(`${base_url.replace(/\/$/, '')}/models`);
++
++        console.debug('Custom Image API models request:', { url: apiUrl });
++
++        const apiResponse = await fetch(apiUrl, {
++            method: 'GET',
++            headers: {
++                'Authorization': `Bearer ${key}`,
++            },
++        });
++
++        if (!apiResponse.ok) {
++            const errorText = await apiResponse.text();
++            console.error('Custom Image API models error:', apiResponse.status, errorText);
++            return response.status(apiResponse.status).send(errorText);
++        }
++
++        const data = await apiResponse.json();
++        return response.json(data);
++    } catch (error) {
++        console.error('Error fetching models from Custom Image API', error);
++        return response.sendStatus(500);
++    }
++});
++
+ const aimlapi = express.Router();
+ 
+ aimlapi.post('/models', async (request, response) => {
+@@ -2203,6 +2332,7 @@ router.use('/nanogpt', nanogpt);
+ router.use('/bfl', bfl);
+ router.use('/falai', falai);
+ router.use('/xai', xai);
++router.use('/custom', customImage);
+ router.use('/aimlapi', aimlapi);
+ router.use('/zai', zai);
+ router.use('/workersai', workersai);

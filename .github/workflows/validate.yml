@@ -1,0 +1,30 @@
+name: Validate release
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run release safety checks
+        shell: pwsh
+        run: ./scripts/verify-release.ps1
+
+      - name: Validate workflow graphs
+        run: node scripts/validate-workflows.mjs
+
+      - name: Compile Custom LLM node
+        run: |
+          python -m py_compile \
+            custom_nodes/custom_llm_prompt/custom_llm_prompt.py \
+            custom_nodes/custom_llm_prompt/__init__.py
+
+      - name: Parse SillyTavern patch
+        run: git apply --stat integrations/sillytavern/patches/sillytavern-custom-image-api-1.18.0.patch

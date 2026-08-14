@@ -1,0 +1,50 @@
+# Secrets and local API configuration
+**/api_key.txt
+**/.env
+**/.env.*
+!**/.env.example
+**/secrets.json
+**/custom_llm_prompt/config.json
+*.local.json
+
+# Python and Node runtime
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/node_modules/
+
+# ComfyUI and SillyTavern runtime state
+**/input/
+**/output/
+**/temp/
+**/test_artifacts/
+**/user/
+**/data/
+**/backups/
+**/*.log
+**/*.pid
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+
+# Models, LoRAs, and generated media
+**/models/
+**/*.safetensors
+**/*.ckpt
+**/*.pt
+**/*.pth
+**/*.bin
+**/*.gguf
+workflows/**/*.png
+
+# Local launch profiles and editor files
+.pony_v7_launcher_profile.json
+last_base_prompt_id.txt
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.orig
+*.rej

@@ -1,0 +1,5 @@
+{
+  "base_url": "https://api.example.com/v1",
+  "model": "your-model-name",
+  "timeout_seconds": 90
+}
