@@ -8,7 +8,7 @@
 
 1. 通过 [Code → Download ZIP](https://github.com/Yi-Lings/ComfyUI-Pony-Workflows/archive/refs/heads/main.zip) 解压源码，进入包含 `scripts` 的目录。准备 ComfyUI，并按[模型清单](docs/models-and-licenses.md)放好 V6 XL 权重。
 2. 打开 ComfyUI，把 [直接提示词工作流](workflows/pony-v6/ui/Pony_V6_XL_DirectPrompt_Text2Img_WebUI_Workflow.json) 从本地拖入画布。若提示缺少节点，先按 [Windows 安装说明](docs/installation-windows.md)补齐依赖。
-3. 选择本机的 checkpoint，在正向提示词框试填 `a small blue house, pine trees, sunrise`，运行队列。看到输出图后，再按需要尝试图生图或 LLM。此路径无需配置语言模型密钥或安装酒馆。
+3. 选择本机的 checkpoint。模板的 LoRA 加载器默认启用，请选中已安装的 Smooth Anime 2 Style 权重；只用基础模型时，可先将该节点设为旁路（Bypass）。在正向提示词框试填 `a small blue house, pine trees, sunrise`，运行队列。看到输出图后，再按需要尝试图生图或 LLM。此路径无需配置语言模型密钥或安装酒馆。
 
 [酒馆 LoRA 选择器](https://github.com/Yi-Lings/sillytavern-pony-v6-lora-selector) 只用于其专属 V6 工作流。V7 使用下方独立模板。
 
